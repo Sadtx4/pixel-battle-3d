@@ -1,0 +1,8 @@
+{
+  "appId": "com.pixelbattle3d.game",
+  "appName": "Pixel Battle 3D",
+  "webDir": "www",
+  "server": {
+    "androidScheme": "https"
+  }
+}

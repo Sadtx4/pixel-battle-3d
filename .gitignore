@@ -1,0 +1,8 @@
+node_modules/
+android_app/node_modules/
+android_app/android/.gradle/
+android_app/android/local.properties
+*.backup*
+*.bak*
+index_backup*
+trecho*.txt
