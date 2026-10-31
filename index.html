@@ -2099,6 +2099,21 @@ let trackedBot=null;
 
 let botTrackLineEnabled = false;
 
+// O item 9 e seus controles ficam exclusivos do aplicativo Android.
+if (window.Capacitor?.isNativePlatform?.() !== true) {
+ const trackingElements = [
+  document.querySelector('.hotbarSlot[data-action="tracking"]'),
+  document.getElementById('toggleBotTrackLine'),
+  document.getElementById('changeBotTarget'),
+  document.getElementById('botTrackBox'),
+  document.getElementById('botTrackLine')
+ ];
+ trackingElements.forEach(element => {
+  if (element) element.style.display = 'none';
+ });
+}
+
+
 function cycleTrackedBot(){
  if(!bots.length){
   trackedBot=null;
