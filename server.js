@@ -137,6 +137,83 @@ wss.on('connection', (ws) => {
       return;
     }
 
+    if (msg.type === 'admin_auth_start') {
+      if (ws.isAdmin) {
+        send(ws, { type: 'admin_auth_result', ok: true });
+        return;
+      }
+
+      const encodedKey = process.env.ADMIN_PUBLIC_KEY;
+      if (!encodedKey) {
+        send(ws, { type: 'admin_auth_result', ok: false, reason: 'unavailable' });
+        return;
+      }
+
+      try {
+        crypto.createPublicKey({
+          key: Buffer.from(encodedKey, 'base64'),
+          format: 'der',
+          type: 'spki'
+        });
+      } catch {
+        send(ws, { type: 'admin_auth_result', ok: false, reason: 'unavailable' });
+        return;
+      }
+
+      const challenge = crypto.randomBytes(32).toString('base64url');
+      ws.adminChallenge = {
+        value: challenge,
+        expiresAt: Date.now() + 60000
+      };
+
+      send(ws, { type: 'admin_challenge', challenge });
+      return;
+    }
+
+    if (msg.type === 'admin_auth_signature') {
+      const pending = ws.adminChallenge;
+      ws.adminChallenge = null;
+
+      ws.adminAttempts = (ws.adminAttempts || 0) + 1;
+      if (ws.adminAttempts > 5) {
+        send(ws, { type: 'admin_auth_result', ok: false, reason: 'locked' });
+        return;
+      }
+
+      if (!pending || Date.now() > pending.expiresAt ||
+          typeof msg.signature !== 'string' || msg.signature.length > 1024) {
+        send(ws, { type: 'admin_auth_result', ok: false, reason: 'invalid' });
+        return;
+      }
+
+      try {
+        const publicKey = crypto.createPublicKey({
+          key: Buffer.from(process.env.ADMIN_PUBLIC_KEY || '', 'base64'),
+          format: 'der',
+          type: 'spki'
+        });
+
+        const signature = Buffer.from(msg.signature, 'base64');
+        const valid = crypto.verify(
+          'sha256',
+          Buffer.from(pending.value, 'utf8'),
+          publicKey,
+          signature
+        );
+
+        if (valid) {
+          ws.isAdmin = true;
+          send(ws, { type: 'admin_auth_result', ok: true });
+          console.log('[ADMIN] Acesso por chave do aparelho autorizado.');
+        } else {
+          send(ws, { type: 'admin_auth_result', ok: false, reason: 'invalid' });
+        }
+      } catch {
+        send(ws, { type: 'admin_auth_result', ok: false, reason: 'unavailable' });
+      }
+      return;
+    }
+
     if (msg.type === 'mode') {
       const state = players.get(id);
       if (!state) return;
