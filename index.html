@@ -1448,7 +1448,7 @@ function setCharacterName(character, name) {
 
   const sprite = new THREE.Sprite(material);
   sprite.position.set(0, 3.05, 0);
-  sprite.scale.set(2.2, 0.55, 1);
+  sprite.scale.set(3.0, 0.75, 1);
   sprite.renderOrder = 999;
   character.group.add(sprite);
 
@@ -1462,14 +1462,14 @@ function setCharacterName(character, name) {
  const ctx = tag.ctx;
  ctx.clearRect(0, 0, 512, 128);
 
- ctx.font = 'bold 48px Arial';
+ ctx.font = 'bold 72px Arial';
  ctx.textAlign = 'center';
  ctx.textBaseline = 'middle';
  ctx.lineJoin = 'round';
- ctx.lineWidth = 12;
+ ctx.lineWidth = 14;
  ctx.strokeStyle = 'rgba(0,0,0,0.9)';
  ctx.strokeText(name, 256, 64);
- ctx.fillStyle = '#ffffff';
+ ctx.fillStyle = '#39ff70';
  ctx.fillText(name, 256, 64);
 
  tag.texture.needsUpdate = true;
