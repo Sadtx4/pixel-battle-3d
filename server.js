@@ -104,6 +104,15 @@ function broadcast(data, except = null, room = null) {
   }
 }
 
+function broadcastAdminOnlineCount() {
+  const count = players.size;
+  for (const client of wss.clients) {
+    if (client.readyState === WebSocket.OPEN && client.isAdmin === true) {
+      send(client, { type: 'online_count', count });
+    }
+  }
+}
+
 function coord(value) {
   return Number.isFinite(value)
     ? Math.max(-1000, Math.min(1000, value))
@@ -116,6 +125,7 @@ wss.on('connection', (ws) => {
   console.log('[CONEXAO] Jogador conectado:', id);
 
   players.set(id, { x: 0, y: 0, z: 0, yaw: 0, weapon: 0, room: 'normal', hp: 200, lastShot: 0, gel: 3 });
+  broadcastAdminOnlineCount();
   send(ws, { type: 'welcome', id });
 
   send(ws, {
@@ -204,6 +214,7 @@ wss.on('connection', (ws) => {
         if (valid) {
           ws.isAdmin = true;
           send(ws, { type: 'admin_auth_result', ok: true });
+          broadcastAdminOnlineCount();
           console.log('[ADMIN] Acesso por chave do aparelho autorizado.');
         } else {
           send(ws, { type: 'admin_auth_result', ok: false, reason: 'invalid' });
@@ -414,6 +425,7 @@ wss.on('connection', (ws) => {
     }
     const room = players.get(id)?.room || 'normal';
     players.delete(id);
+    broadcastAdminOnlineCount();
     broadcast({ type: 'leave', id }, null, room);
   });
 });
