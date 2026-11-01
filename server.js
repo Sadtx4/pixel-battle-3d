@@ -271,6 +271,7 @@ wss.on('connection', (ws) => {
 
       const wallId=String(msg.id || (id+':'+Date.now())).slice(0,100);
       const wall={id:wallId,x,z,yaw,ownerId:id,inverted:ws.isAdmin===true,createdAt:Date.now(),expiresAt:Date.now()+GEL_LIFETIME};
+      console.log('[GEL]', 'jogador:', id, 'admin:', ws.isAdmin === true, 'inverted:', wall.inverted);
       gelWalls.set(wallId,wall);
       broadcast({type:'gel_place',wall:{
         id:wall.id,x:wall.x,z:wall.z,yaw:wall.yaw,ownerId:wall.ownerId,inverted:wall.inverted,expiresAt:wall.expiresAt
