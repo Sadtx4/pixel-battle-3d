@@ -1339,11 +1339,12 @@ function createGelWall(data) {
  }
 
  group.position.set(data.x, 0, data.z);
- group.rotation.y = data.yaw + Math.PI;
+ const inverted = data.inverted === true;
+ group.rotation.y = data.yaw + (inverted ? Math.PI : 0);
 
  // Inverter também a orientação dos colisores
  for (const collider of collidersForWall) {
-  collider.yaw += Math.PI;
+  if (inverted) collider.yaw += Math.PI;
  }
 
  scene.add(group);
@@ -1353,7 +1354,8 @@ function createGelWall(data) {
   colliders:collidersForWall,
   x:data.x,
   z:data.z,
-  yaw:data.yaw
+  yaw:data.yaw,
+  inverted
  });
 }
 

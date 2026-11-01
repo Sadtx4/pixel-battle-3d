@@ -247,7 +247,7 @@ wss.on('connection', (ws) => {
         send(ws, {
           type: 'gel_snapshot',
           walls: [...gelWalls.values()].map(w => ({
-            id:w.id,x:w.x,z:w.z,yaw:w.yaw,expiresAt:w.expiresAt
+            id:w.id,x:w.x,z:w.z,yaw:w.yaw,ownerId:w.ownerId,inverted:w.inverted,expiresAt:w.expiresAt
           }))
         });
         send(ws, {type:'gel_count',playerId:id,charges:state.gel});
@@ -270,10 +270,10 @@ wss.on('connection', (ws) => {
       }
 
       const wallId=String(msg.id || (id+':'+Date.now())).slice(0,100);
-      const wall={id:wallId,x,z,yaw,ownerId:id,createdAt:Date.now(),expiresAt:Date.now()+GEL_LIFETIME};
+      const wall={id:wallId,x,z,yaw,ownerId:id,inverted:ws.isAdmin===true,createdAt:Date.now(),expiresAt:Date.now()+GEL_LIFETIME};
       gelWalls.set(wallId,wall);
       broadcast({type:'gel_place',wall:{
-        id:wall.id,x:wall.x,z:wall.z,yaw:wall.yaw,expiresAt:wall.expiresAt
+        id:wall.id,x:wall.x,z:wall.z,yaw:wall.yaw,ownerId:wall.ownerId,inverted:wall.inverted,expiresAt:wall.expiresAt
       }},null,'duel');
       setTimeout(()=>removeGelWall(wallId),GEL_LIFETIME);
     }
