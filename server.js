@@ -124,9 +124,10 @@ wss.on('connection', (ws) => {
   ws.playerId = id;
   console.log('[CONEXAO] Jogador conectado:', id);
 
-  players.set(id, { x: 0, y: 0, z: 0, yaw: 0, weapon: 0, room: 'normal', hp: 200, lastShot: 0, gel: 3 });
+  const playerName = 'Jogador-' + id.slice(0, 4).toUpperCase();
+  players.set(id, { name: playerName, x: 0, y: 0, z: 0, yaw: 0, weapon: 0, room: 'normal', hp: 200, lastShot: 0, gel: 3 });
   broadcastAdminOnlineCount();
-  send(ws, { type: 'welcome', id });
+  send(ws, { type: 'welcome', id, name: playerName });
 
   send(ws, {
     type: 'snapshot',
@@ -135,7 +136,7 @@ wss.on('connection', (ws) => {
       .map(([otherId, state]) => ({ id: otherId, ...state }))
   });
 
-  broadcast({ type: 'join', id }, ws, 'normal');
+  broadcast({ type: 'join', id, name: playerName }, ws, 'normal');
 
   ws.on('message', (buffer) => {
     if (buffer.length > 4096) return;
@@ -253,7 +254,7 @@ wss.on('connection', (ws) => {
           .filter(([otherId, other]) => otherId !== id && other.room === room)
           .map(([otherId, other]) => ({ id: otherId, ...other }))
       });
-      broadcast({ type: 'join', id }, ws, room);
+      broadcast({ type: 'join', id, name: state.name }, ws, room);
       if (room === 'duel') {
         send(ws, {
           type: 'gel_snapshot',
@@ -296,6 +297,7 @@ wss.on('connection', (ws) => {
       if (!old) return;
 
       const state = {
+        name: old.name,
         x: coord(msg.x),
         y: coord(msg.y),
         z: coord(msg.z),
@@ -303,9 +305,8 @@ wss.on('connection', (ws) => {
         weapon: Math.max(0, Math.min(5, Math.floor(coord(msg.weapon))))
       };
 
-      const previous = players.get(id);
-      const room = previous?.room || 'normal';
-      players.set(id, { ...previous, ...state, room });
+      const room = old.room || 'normal';
+      players.set(id, { ...old, ...state, room });
       broadcast({ type: 'state', id, ...state }, ws, room);
     }
 

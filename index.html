@@ -1259,7 +1259,7 @@ function createGelWall(data) {
  const group = new THREE.Group();
 
  const ice = new THREE.MeshStandardMaterial({
-  color:0x80eaff,
+  color:(data.inverted === true ? 0xff5555 : 0x80eaff),
   emissive:0x167ca0,
   emissiveIntensity:.45,
   transparent:true,
@@ -1344,7 +1344,11 @@ function createGelWall(data) {
 
  // Inverter também a orientação dos colisores
  for (const collider of collidersForWall) {
-  if (inverted) collider.yaw += Math.PI;
+  if (inverted) {
+   collider.x = 2 * data.x - collider.x;
+   collider.z = 2 * data.z - collider.z;
+   collider.yaw += Math.PI;
+  }
  }
 
  scene.add(group);
@@ -1421,6 +1425,56 @@ let netLastSend = 0;
 const wsProtocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
 let socket;
 
+
+function setCharacterName(character, name) {
+ if (!character || !character.group) return;
+ name = String(name || 'Jogador').slice(0, 24);
+
+ if (!character.nameTag) {
+  const canvas = document.createElement('canvas');
+  canvas.width = 512;
+  canvas.height = 128;
+  const ctx = canvas.getContext('2d');
+
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.minFilter = THREE.LinearFilter;
+
+  const material = new THREE.SpriteMaterial({
+   map: texture,
+   transparent: true,
+   depthTest: false,
+   depthWrite: false
+  });
+
+  const sprite = new THREE.Sprite(material);
+  sprite.position.set(0, 3.05, 0);
+  sprite.scale.set(2.2, 0.55, 1);
+  sprite.renderOrder = 999;
+  character.group.add(sprite);
+
+  character.nameTag = {canvas, ctx, texture, sprite, text:''};
+ }
+
+ const tag = character.nameTag;
+ if (tag.text === name) return;
+
+ tag.text = name;
+ const ctx = tag.ctx;
+ ctx.clearRect(0, 0, 512, 128);
+
+ ctx.font = 'bold 48px Arial';
+ ctx.textAlign = 'center';
+ ctx.textBaseline = 'middle';
+ ctx.lineJoin = 'round';
+ ctx.lineWidth = 12;
+ ctx.strokeStyle = 'rgba(0,0,0,0.9)';
+ ctx.strokeText(name, 256, 64);
+ ctx.fillStyle = '#ffffff';
+ ctx.fillText(name, 256, 64);
+
+ tag.texture.needsUpdate = true;
+}
+
 function addRemotePlayer(id, state = {}) {
  if (!id || id === networkId) return remotePlayers.get(id);
  let remote = remotePlayers.get(id);
@@ -1434,6 +1488,7 @@ function addRemotePlayer(id, state = {}) {
  if (Number.isFinite(state.z)) remote.group.position.z = state.z;
  if (Number.isFinite(state.yaw)) remote.group.rotation.y = state.yaw + Math.PI;
  if (Number.isFinite(state.weapon)) remote.weapon = state.weapon;
+ if (state.name) setCharacterName(remote, state.name);
  return remote;
 }
 
@@ -1485,6 +1540,7 @@ const wsHost = isLocalBrowser
 
   if (msg.type === 'welcome') {
    networkId = msg.id;
+   setCharacterName(player, msg.name || 'Você');
   } else if (msg.type === 'admin_challenge') {
    const plugin = window.Capacitor?.Plugins?.AdminKey;
    if(!adminAuthPending || !plugin || typeof plugin.signChallenge !== 'function'){
@@ -1506,6 +1562,11 @@ const wsHost = isLocalBrowser
    }
   } else if (msg.type === 'admin_auth_result') {
    adminAuthPending = false;
+   console.log('[ADMIN DIAGNOSTICO]', {
+    nativo: window.Capacitor?.isNativePlatform?.() === true,
+    respostaServidor: msg.ok,
+    motivo: msg.reason || 'nenhum'
+   });
    isAdmin = window.Capacitor?.isNativePlatform?.() === true && msg.ok === true;
    if(isAdmin){
     trackedBot = null;
@@ -1529,7 +1590,7 @@ const wsHost = isLocalBrowser
     updateGelHUD();
    }
   } else if (msg.type === 'join') {
-   addRemotePlayer(msg.id);
+   addRemotePlayer(msg.id, msg);
   } else if (msg.type === 'state') {
    addRemotePlayer(msg.id, msg);
   } else if (msg.type === 'leave') {
