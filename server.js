@@ -256,6 +256,7 @@ wss.on('connection', (ws) => {
 
     if (msg.type === 'gel_place') {
       const state=players.get(id);
+      console.log('[GEL RECEBIDO]', 'jogador:', id, 'sala:', state?.room, 'vida:', state?.hp, 'admin:', ws.isAdmin === true);
       if (!state || state.room!=='duel' || state.hp<=0) return;
       const x=coord(msg.x), z=coord(msg.z), yaw=coord(msg.yaw);
       if (Math.abs(x)>96 || Math.abs(z)>96) return;
