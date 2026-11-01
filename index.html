@@ -603,9 +603,43 @@ const boxGeo=new THREE.BoxGeometry(1,1,1);
 function box(parent,x,y,z,sx,sy,sz,material,shadow=true){
  const m=new THREE.Mesh(boxGeo,material);m.position.set(x,y,z);m.scale.set(sx,sy,sz);m.castShadow=shadow;m.receiveShadow=true;parent.add(m);return m;
 }
-function groupAt(x,z){const g=new THREE.Group();g.position.set(x,0,z);scene.add(g);return g;}
-const ground=new THREE.Mesh(new THREE.PlaneGeometry(220,220),mats.grass);ground.rotation.x=-Math.PI/2;ground.position.y=-.08;ground.receiveShadow=true;scene.add(ground);
+function smoothTerrainMask(value,start,end){
+ const t=Math.max(0,Math.min(1,(value-start)/(end-start)));
+ return t*t*(3-2*t);
+}
+function terrainHeight(x,z){
+ const roadMask=smoothTerrainMask(Math.abs(x),8,17)*smoothTerrainMask(Math.abs(z),8,17);
+ const hills=[[-57,-57,3.8],[57,-57,4.2],[-57,57,4.1],[57,57,3.7]];
+ let height=0;
+ for(const [hx,hz,peak] of hills){
+  const dx=x-hx,dz=z-hz;
+  height+=peak*Math.exp(-(dx*dx+dz*dz)/(2*19*19));
+ }
+ return height*roadMask;
+}
+function groupAt(x,z){const g=new THREE.Group();g.position.set(x,terrainHeight(x,z),z);scene.add(g);return g;}
+const groundGeometry=new THREE.PlaneGeometry(220,220,110,110);
+const groundPositions=groundGeometry.attributes.position;
+for(let i=0;i<groundPositions.count;i++){
+ const x=groundPositions.getX(i);
+ const row=Math.floor(i/111);
+ const z=-110+row*2;
+ groundPositions.setY(i,110-row*2);
+ groundPositions.setZ(i,terrainHeight(x,z));
+}
+groundGeometry.computeVertexNormals();
+const ground=new THREE.Mesh(groundGeometry,mats.grass);ground.rotation.x=-Math.PI/2;ground.position.y=-.08;ground.receiveShadow=true;scene.add(ground);
 const colliders=[];
+function getGroundHeight(x,z){
+ let height=terrainHeight(x,z);
+ for(const c of colliders){
+  if(!c.building&&!c.house)continue;
+  if(Math.abs(x-c.x)<=c.hx && Math.abs(z-c.z)<=c.hz){
+   height=Math.max(height,c.top);
+  }
+ }
+ return height;
+}
 function makeTree(x,z){
  const g=groupAt(x,z);box(g,0,1.05,0,.65,2.1,.65,mats.trunk);
  const a=box(g,0,2.5,0,2.8,2.0,2.8,mats.leaf1);a.rotation.y=.2;
@@ -1230,6 +1264,58 @@ function animateCharacter(c,dt,moving){
 }
 const player=makeCharacter(0x4e8de0,true);player.group.position.set(0,0,0);
 
+
+const shadowCompanionCharacter = makeCharacter(0x000000,false);
+const shadowCompanion = shadowCompanionCharacter.group;
+
+const shadowBlackMat = new THREE.MeshStandardMaterial({
+ color:0x000000, roughness:0.95, metalness:0
+});
+const shadowWhiteEyeMat = new THREE.MeshStandardMaterial({
+ color:0xffffff, emissive:0xffffff, emissiveIntensity:2,
+ roughness:0.2
+});
+
+// Deixa todas as partes do personagem completamente pretas.
+shadowCompanion.traverse(object=>{
+ if(object.isMesh) object.material=shadowBlackMat;
+});
+
+// Somente os olhos permanecem brancos.
+for(const x of [-0.14,0.14]){
+ const eye = new THREE.Mesh(
+  new THREE.BoxGeometry(0.12,0.085,0.035),
+  shadowWhiteEyeMat
+ );
+ eye.position.set(x,0.035,0.337);
+ shadowCompanionCharacter.head.add(eye);
+}
+
+function updateShadowCompanion(delta){
+ const yaw=player.group.rotation.y;
+ const offset=new THREE.Vector3(1.05,0,-1.65);
+ offset.applyAxisAngle(new THREE.Vector3(0,1,0),yaw);
+
+ const targetX=player.group.position.x+offset.x;
+ const targetZ=player.group.position.z+offset.z;
+ const floatY=player.group.position.y+0.65+
+  Math.sin(performance.now()*0.0025)*0.16;
+
+ const follow=1-Math.exp(-5.5*delta);
+ shadowCompanion.position.x+=(targetX-shadowCompanion.position.x)*follow;
+ shadowCompanion.position.z+=(targetZ-shadowCompanion.position.z)*follow;
+ shadowCompanion.position.y+=(floatY-shadowCompanion.position.y)*follow;
+ shadowCompanion.rotation.y=yaw;
+
+ shadowCompanionCharacter.armL.rotation.set(0,0,0);
+ shadowCompanionCharacter.armR.rotation.set(0,0,0);
+ shadowCompanionCharacter.legL.rotation.set(0,0,0);
+ shadowCompanionCharacter.legR.rotation.set(0,0,0);
+ shadowCompanionCharacter.body.rotation.set(0,0,0);
+ shadowCompanionCharacter.head.rotation.set(0,0,0);
+}
+
+
 const remotePlayers = new Map();
 const gelWalls = new Map();
 let gelCharges = 3;
@@ -1849,7 +1935,7 @@ function spawnBot(){
  if(bots.length>=10)return;
  const p=randomPos(25);
  const b=makeCharacter(0xd15a4e,false);
- b.group.position.set(p.x,0,p.z);
+ b.group.position.set(p.x,getGroundHeight(p.x,p.z),p.z);
  b.hp=200;
  b.speed=6+Math.random()*1.5;
  b.cool=Math.random()*.8;
@@ -2564,6 +2650,9 @@ function update(dt){
  resolveCollision(pos,player.group.position.y);
  player.group.position.x=pos.x;
  player.group.position.z=pos.z;
+ if(onGround&&!playerInPlane){
+  player.group.position.y=getGroundHeight(pos.x,pos.z);
+ }
  if((fireHeld&&playerShotYaw!==null)||moveVelocity.lengthSq()>.04){
   const targetYaw=(fireHeld&&playerShotYaw!==null)
    ? playerShotYaw
@@ -2598,15 +2687,9 @@ function update(dt){
   if(playerParachute)jumpVel=-2.5;
   else jumpVel-=16*delta;
   player.group.position.y+=jumpVel*delta;
-  let landingHeight=0;
   const px=player.group.position.x;
   const pz=player.group.position.z;
-  for(const c of colliders){
-    if(!c.building&&!c.house)continue;
-    if(Math.abs(px-c.x)<=c.hx && Math.abs(pz-c.z)<=c.hz){
-      if(c.top>landingHeight)landingHeight=c.top;
-    }
-  }
+  const landingHeight=getGroundHeight(px,pz);
   if(player.group.position.y<=landingHeight && jumpVel<=0){
     player.group.position.y=landingHeight;
     jumpVel=0;
@@ -2639,8 +2722,9 @@ if(planeGroup){
   if(b.dropping){
    b.dropTimer-=delta;
    if(!b.parachute&&(b.dropTimer<=0||bp.y<15))openParachute(b);
-   bp.y=Math.max(0,bp.y-(b.parachute?2.5:9)*delta);
-   if(bp.y<=0){
+   const botGround=getGroundHeight(bp.x,bp.z);
+   bp.y=Math.max(botGround,bp.y-(b.parachute?2.5:9)*delta);
+   if(bp.y<=botGround){
     b.dropping=false;
     b.parachute=false;
     removeCanopy(b);
@@ -2713,9 +2797,10 @@ if(planeGroup){
   const p=bp.clone();
   p.x+=moveX*b.speed*delta;
   p.z+=moveZ*b.speed*delta;
-  resolveCollision(p,0,null);
+  resolveCollision(p,bp.y,null);
   bp.x=p.x;
   bp.z=p.z;
+  bp.y=getGroundHeight(bp.x,bp.z);
 
   // Rotação suave, igual à orientação do jogador pelo analógico.
   if(Math.hypot(moveX,moveZ)>.08){
@@ -2981,6 +3066,7 @@ function updateAimAssist(delta){
   }
  }
 
+ updateShadowCompanion(delta);
  crosshair._aimTarget=best;
  crosshair.classList.toggle('aimTarget',!!best);
  crosshair.style.left='50%';
