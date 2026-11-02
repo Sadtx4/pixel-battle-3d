@@ -2024,7 +2024,7 @@ const wsHost = isLocalBrowser
 
 let aiming=false;
 let hunger=100,lastDamageTime=0,regenHudTimer=0;
-let bots=[],bullets=[],pickups=[],particles=[],dinosaurs=[],kills=0,health=200,weaponIndex=0,ammo=[25,6,5,7],reserve=[150,36,20,42],lastShot=0,reloading=false,fireHeld=false,started=false,dead=false;
+let bots=[],bullets=[],pickups=[],particles=[],kills=0,health=200,weaponIndex=0,ammo=[25,6,5,7],reserve=[150,36,20,42],lastShot=0,reloading=false,fireHeld=false,started=false,dead=false;
 const weaponNames=['UMP','M1014','AWM','DESERT EAGLE'];
 const weapons=[
  {cap:25,rate:100,count:1,spread:.025,damage:17,color:0xffb347},
@@ -2260,79 +2260,6 @@ function spawnBot(){
  bots.push(b);
 }
 for(let i=0;i<10;i++)spawnBot();
-
-// === DINOSAUR_SYSTEM ===
-function spawnDinosaur(){
- const p=randomPos(28);
- const group=new THREE.Group();
- const skin=mat(0x477b36),belly=mat(0x9aab62),darkSkin=mat(0x315b2d),eye=mat(0xffc44d);
- const model=new THREE.Group();
- group.add(model);
- box(model,0,1.15,0,1.55,.95,2.35,skin);
- box(model,0,1.72,.78,.78,1.05,.72,skin);
- box(model,0,2.05,1.22,.92,.62,1.05,skin);
- box(model,0,1.78,1.78,.82,.28,.72,belly);
- box(model,0,1.05,-1.62,.72,.65,1.45,darkSkin);
- box(model,0,.68,-2.35,.42,.38,1.05,skin);
- box(model,0,.72,.12,1.18,.22,1.65,belly);
- for(const side of [-1,1]){
-  box(model,side*.43,2.16,1.48,.13,.16,.12,eye);
-  box(model,side*.52,.48,.72,.42,.9,.48,skin);
-  box(model,side*.52,.48,-.78,.48,.9,.5,skin);
- }
- for(let i=0;i<5;i++) box(model,0,2.58-i*.09,-.35-i*.34,.2,.32,.24,darkSkin);
- group.position.set(p.x,getGroundHeight(p.x,p.z),p.z);
- scene.add(group);
- const waypoint=randomPos(18);
- dinosaurs.push({group,model,hp:160,speed:2.5+Math.random()*.7,waypoint:new THREE.Vector3(waypoint.x,0,waypoint.z),think:1+Math.random()*3,attack:1+Math.random()*2,bob:Math.random()*6.28});
-}
-for(let i=0;i<5;i++)spawnDinosaur();
-
-function updateDinosaurs(delta){
- for(const dino of [...dinosaurs]){
-  const pos=dino.group.position;
-  const dx=player.group.position.x-pos.x;
-  const dz=player.group.position.z-pos.z;
-  const distance=Math.hypot(dx,dz);
-  const chasing=distance<19;
-  dino.think-=delta;
-  if(!chasing&&dino.think<=0){
-   const next=randomPos(12);
-   dino.waypoint.set(next.x,0,next.z);
-   dino.think=2.5+Math.random()*4;
-  }
-  const tx=chasing?dx:dino.waypoint.x-pos.x;
-  const tz=chasing?dz:dino.waypoint.z-pos.z;
-  const length=Math.hypot(tx,tz);
-  const moving=length>.7&&!(chasing&&distance<2.1);
-  if(moving){
-   const speed=chasing?4.1:dino.speed;
-   const nx=tx/length,nz=tz/length;
-   const next=pos.clone();
-   next.x+=nx*speed*delta;
-   next.z+=nz*speed*delta;
-   resolveCollision(next,pos.y,null);
-   pos.x=next.x;pos.z=next.z;
-   pos.y=getGroundHeight(pos.x,pos.z);
-   const yaw=Math.atan2(nx,nz);
-   let angle=yaw-dino.group.rotation.y;
-   angle=Math.atan2(Math.sin(angle),Math.cos(angle));
-   dino.group.rotation.y+=angle*(1-Math.exp(-5*delta));
-  }
-  dino.bob+=delta*(moving?8:2);
-  dino.model.position.y=moving?Math.sin(dino.bob)*.045:0;
-  if(chasing&&distance<2.35){
-   dino.attack-=delta;
-   if(dino.attack<=0){
-    dino.attack=1.8+Math.random()*1.1;
-    hitPlayer(10);
-    showToast('DINOSSAURO ATACOU!');
-   }
-  }else dino.attack=Math.max(0,dino.attack-delta*.35);
- }
-}
-// === END_DINOSAUR_SYSTEM ===
-
 function spawnPickup(x,z,type){const g=groupAt(x,z);if(type==='med'){box(g,0,.35,0,.75,.7,.5,mats.med);box(g,0,.36,0,.22,.73,.52,mats.red);box(g,0,.36,0,.76,.22,.53,mats.red)}else{box(g,0,.25,0,.65,.5,.65,mats.gold);box(g,0,.53,0,.25,.1,.25,mats.med)}pickups.push({group:g,x,z,type})}
 for(let i=0;i<12;i++){const p=randomPos(8);spawnPickup(p.x,p.z,Math.random()<.35?'med':'ammo')}
 const v3=(x=0,y=0,z=0)=>new THREE.Vector3(x,y,z);
@@ -3236,7 +3163,6 @@ if(planeGroup){
 
 
  updateRitualGuardians(delta);
- updateDinosaurs(delta);
 
  for(let i=bullets.length-1;i>=0;i--){
   const b=bullets[i];
@@ -3324,22 +3250,7 @@ if(planeGroup){
     }
    }
   }else if(!remove){
-   for(const dino of [...dinosaurs]){
-    const dx=b.mesh.position.x-dino.group.position.x;
-    const dz=b.mesh.position.z-dino.group.position.z;
-    if(Math.hypot(dx,dz)<1.35 && Math.abs(b.mesh.position.y-(dino.group.position.y+1.15))<1.25){
-     dino.hp-=b.damage;
-     showToast('DINOSSAURO: '+Math.max(0,dino.hp)+' HP');
-     if(dino.hp<=0){
-      scene.remove(dino.group);
-      dinosaurs=dinosaurs.filter(item=>item!==dino);
-      showToast('DINOSSAURO DERROTADO!');
-     }
-     remove=true;
-     break;
-    }
-   }
-   if(!remove) for(const bot of [...bots]){
+   for(const bot of [...bots]){
     const dx=b.mesh.position.x-bot.group.position.x;
     const dz=b.mesh.position.z-bot.group.position.z;
     const zone=getHitZone(b.mesh.position.y,bot.group.position.y);
