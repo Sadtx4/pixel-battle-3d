@@ -747,6 +747,174 @@ for(const side of [-1,1]){
  box(scene,0,.025,side*6.05,200,.10,.22,curb,false);
 }
 
+
+// === PENTAGRAMA_RITUAL_CENTRAL ===
+const ritualMark = new THREE.Group();
+ritualMark.position.set(0, 0.18, 0);
+scene.add(ritualMark);
+
+const ritualRed = new THREE.MeshBasicMaterial({
+ color:0xff2020,
+ transparent:true,
+ opacity:0.92
+});
+const ritualGlow = new THREE.MeshBasicMaterial({
+ color:0xff1010,
+ transparent:true,
+ opacity:0.22,
+ blending:THREE.AdditiveBlending,
+ depthWrite:false
+});
+const ritualOld = new THREE.MeshBasicMaterial({
+ color:0x3b1717,
+ transparent:true,
+ opacity:0.8
+});
+
+// Círculo externo luminoso.
+const ritualRing = new THREE.Mesh(
+ new THREE.TorusGeometry(4.65,0.075,8,120),
+ ritualRed
+);
+ritualRing.rotation.x=Math.PI/2;
+ritualMark.add(ritualRing);
+
+// Halo vermelho suave.
+const ritualHalo = new THREE.Mesh(
+ new THREE.TorusGeometry(4.65,0.22,8,120),
+ ritualGlow
+);
+ritualHalo.rotation.x=Math.PI/2;
+ritualMark.add(ritualHalo);
+
+// Estrela de cinco pontas.
+const ritualPoints=[];
+for(let i=0;i<5;i++){
+ const a=-Math.PI/2+i*2*Math.PI/5;
+ ritualPoints.push(new THREE.Vector3(
+  Math.cos(a)*4.15,
+  0.025,
+  Math.sin(a)*4.15
+ ));
+}
+const starOrder=[0,2,4,1,3,0];
+const starCurve=new THREE.CatmullRomCurve3(
+ starOrder.map(i=>ritualPoints[i])
+);
+const starLine=new THREE.Mesh(
+ new THREE.TubeGeometry(starCurve,100,0.075,8,false),
+ ritualRed
+);
+ritualMark.add(starLine);
+
+// Marcas antigas e desgastadas ao redor.
+for(let i=0;i<12;i++){
+ const a=i*Math.PI/6;
+ const mark=new THREE.Mesh(
+  new THREE.BoxGeometry(0.42,0.018,0.055),
+  ritualOld
+ );
+ mark.position.set(Math.cos(a)*4.95,0.018,Math.sin(a)*4.95);
+ mark.rotation.y=-a;
+ ritualMark.add(mark);
+}
+
+// Pequenos símbolos riscados no asfalto.
+for(let i=0;i<5;i++){
+ const a=i*2*Math.PI/5;
+ const scratch=new THREE.Mesh(
+  new THREE.BoxGeometry(0.55,0.018,0.045),
+  ritualOld
+ );
+ scratch.position.set(Math.cos(a)*3.05,0.022,Math.sin(a)*3.05);
+ scratch.rotation.y=-a;
+ ritualMark.add(scratch);
+}
+
+// Fumaça escura em camadas discretas.
+const smokeMaterial=new THREE.MeshBasicMaterial({
+ color:0x17131b,
+ transparent:true,
+ opacity:0.19,
+ depthWrite:false
+});
+const ritualSmokePuffs=[];
+for(let i=0;i<9;i++){
+ const puff=new THREE.Mesh(
+  new THREE.SphereGeometry(0.48+(i%3)*0.16,10,8),
+  smokeMaterial
+ );
+ const a=i*2.399;
+ puff.position.set(
+  Math.cos(a)*(1.5+(i%3)*0.45),
+  0.22+(i%4)*0.12,
+  Math.sin(a)*(1.5+(i%3)*0.45)
+ );
+ puff.scale.y=0.65;
+ ritualMark.add(puff);
+ ritualSmokePuffs.push(puff);
+}
+
+// Cinco velas antigas ao redor do círculo.
+const ritualFlames=[];
+const candleMat=new THREE.MeshStandardMaterial({
+ color:0x171116, roughness:1
+});
+const flameMat=new THREE.MeshBasicMaterial({
+ color:0xff2608, transparent:true, opacity:0.95
+});
+const flameCoreMat=new THREE.MeshBasicMaterial({
+ color:0xffa02b, transparent:true, opacity:0.9
+});
+
+for(let i=0;i<5;i++){
+ const a=-Math.PI/2+i*Math.PI*2/5;
+ const x=Math.cos(a)*5.35;
+ const z=Math.sin(a)*5.35;
+
+ const candle=new THREE.Mesh(
+  new THREE.CylinderGeometry(.13,.17,.62,6),
+  candleMat
+ );
+ candle.position.set(x,.31,z);
+ ritualMark.add(candle);
+
+ const flame=new THREE.Mesh(
+  new THREE.SphereGeometry(.13,8,7),
+  flameMat
+ );
+ flame.position.set(x,.73,z);
+ flame.scale.set(.72,1.65,.72);
+ ritualMark.add(flame);
+
+ const core=new THREE.Mesh(
+  new THREE.SphereGeometry(.055,7,6),
+  flameCoreMat
+ );
+ core.position.set(x,.76,z);
+ ritualMark.add(core);
+
+ ritualFlames.push({flame,core,phase:i*1.7});
+}
+
+// Partículas vermelhas discretas.
+const ritualParticles=[];
+const particleMat=new THREE.MeshBasicMaterial({
+ color:0xff2010, transparent:true, opacity:0.8
+});
+for(let i=0;i<18;i++){
+ const particle=new THREE.Mesh(
+  new THREE.SphereGeometry(.035+(i%3)*.012,6,5),
+  particleMat
+ );
+ const a=i*2.399;
+ const radius=1.2+(i%5)*.65;
+ particle.position.set(Math.cos(a)*radius,.25+(i%4)*.18,Math.sin(a)*radius);
+ ritualMark.add(particle);
+ ritualParticles.push({mesh:particle,phase:i*1.31,baseY:particle.position.y});
+}
+// === FIM PENTAGRAMA_RITUAL_CENTRAL ===
+
 // Faixas tracejadas no centro das avenidas
 for(let t=-92;t<=92;t+=9){
  box(scene,0,.04,t,.18,.025,3.8,mat(0xe4d9a8),false);
@@ -1314,6 +1482,146 @@ function updateShadowCompanion(delta){
  shadowCompanionCharacter.body.rotation.set(0,0,0);
  shadowCompanionCharacter.head.rotation.set(0,0,0);
 }
+
+
+
+// === RITUAL_GUARDIANS_SYSTEM ===
+const ritualGuardians = [];
+const ritualGuardianDark = new THREE.MeshStandardMaterial({
+ color:0x09070d, roughness:1
+});
+const ritualGuardianRed = new THREE.MeshBasicMaterial({
+ color:0xff1717
+});
+const ritualGuardianShadowMat = new THREE.MeshBasicMaterial({
+ color:0x000000, transparent:true, opacity:0.38,
+ depthWrite:false
+});
+
+// Aviso de proximidade.
+const ritualLabel = document.createElement("div");
+ritualLabel.textContent = "ENCRUZILHADA";
+ritualLabel.style.cssText =
+ "position:fixed;left:50%;top:22%;bottom:auto;transform:translateX(-50%);" +
+ "padding:14px 26px;border:2px solid #9e1717;border-radius:7px;" +
+ "background:rgba(12,4,7,.92);color:#ff3939;" +
+ "font:bold 24px monospace;letter-spacing:5px;" +
+ "text-shadow:0 0 9px #f00;box-shadow:0 0 18px #710000;" +
+ "pointer-events:none;z-index:30;display:none;";
+document.body.appendChild(ritualLabel);
+
+// Três guardiões independentes dos bots de combate.
+for(let i=0;i<3;i++){
+ const character = makeCharacter(0x09070d,false);
+ character.group.traverse(object=>{
+  if(object.isMesh) object.material = ritualGuardianDark;
+ });
+
+ // Capuz cúbico e olhos vermelhos.
+ const hood = new THREE.Mesh(
+  new THREE.BoxGeometry(.72,.72,.68),
+  ritualGuardianDark
+ );
+ hood.position.set(0,2.12,0);
+ character.group.add(hood);
+
+ for(const x of [-.14,.14]){
+  const eye = new THREE.Mesh(
+   new THREE.BoxGeometry(.09,.055,.025),
+   ritualGuardianRed
+  );
+  eye.position.set(x,2.13,.35);
+  character.group.add(eye);
+ }
+
+ // Sombra falsa leve para manter bom desempenho no celular.
+ const shadow = new THREE.Mesh(
+  new THREE.CircleGeometry(.72,20),
+  ritualGuardianShadowMat
+ );
+ shadow.rotation.x=-Math.PI/2;
+ shadow.position.y=.025;
+ scene.add(shadow);
+
+ ritualGuardians.push({
+  character,
+  shadow,
+  angle:i*Math.PI*2/3
+ });
+}
+
+let ritualLabelTimer=0;
+let ritualWasNearby=false;
+
+function updateRitualGuardians(delta){
+ const time=performance.now()*.001;
+ const now=time*.35;
+
+ // Pulsação do círculo e da estrela.
+ const pulse=.5+.5*Math.sin(time*2.4);
+ ritualRed.opacity=.68+pulse*.3;
+ ritualGlow.opacity=.12+pulse*.28;
+ ritualHalo.scale.setScalar(1+Math.sin(time*2)*.025);
+
+ // Fumaça sobe e se desloca lentamente.
+ for(let i=0;i<ritualSmokePuffs.length;i++){
+  const puff=ritualSmokePuffs[i];
+  puff.position.y+=delta*(.12+(i%3)*.035);
+  if(puff.position.y>.95)puff.position.y=.18+(i%3)*.08;
+  puff.position.x+=Math.sin(time*.7+i)*delta*.035;
+  puff.material.opacity=.10+(.5+.5*Math.sin(time+i))* .13;
+ }
+
+ // Chamas tremulam em ritmos diferentes.
+ for(const item of ritualFlames){
+  const flicker=.82+.18*Math.sin(time*13+item.phase);
+  item.flame.scale.y=1.65*flicker;
+  item.flame.rotation.z=Math.sin(time*8+item.phase)*.16;
+  item.core.scale.setScalar(.8+.2*Math.sin(time*17+item.phase));
+ }
+
+ // Partículas sobem e recomeçam perto do chão.
+ for(const item of ritualParticles){
+  item.mesh.position.y+=delta*(.22+item.phase%0.12);
+  item.mesh.position.x+=Math.sin(time+item.phase)*delta*.08;
+  if(item.mesh.position.y>1.35){
+   item.mesh.position.y=.12;
+  }
+ }
+
+ const playerPos=player.group.position;
+ const distance=Math.hypot(playerPos.x,playerPos.z);
+ const nearby=distance<9 && started && !dead;
+
+ // Mostra uma vez ao entrar na área e permite repetir após sair e voltar.
+ if(nearby && !ritualWasNearby){
+  ritualLabelTimer=2;
+ }
+ ritualWasNearby=nearby;
+
+ ritualLabelTimer=Math.max(0,ritualLabelTimer-delta);
+ ritualLabel.style.display=ritualLabelTimer>0 ? "block" : "none";
+
+ for(const guardian of ritualGuardians){
+  guardian.angle += delta*.32;
+  const a=guardian.angle;
+  const radius=3.35;
+  const x=Math.cos(a)*radius;
+  const z=Math.sin(a)*radius;
+  const ground=getGroundHeight(x,z);
+
+  guardian.character.group.position.set(x,ground,z);
+  guardian.character.group.rotation.y=-a+Math.PI/2;
+
+  guardian.character.armL.rotation.x=Math.sin(now+a)*.12;
+  guardian.character.armR.rotation.x=-Math.sin(now+a)*.12;
+  guardian.character.body.rotation.y=Math.sin(now+a)*.035;
+
+  guardian.shadow.position.set(x,ground+.025,z);
+  guardian.shadow.scale.setScalar(1+Math.sin(now*2+a)*.04);
+ }
+}
+// === FIM RITUAL_GUARDIANS_SYSTEM ===
 
 
 const remotePlayers = new Map();
@@ -2853,6 +3161,8 @@ if(planeGroup){
   if(b.botAmmo[b.botWeapon]<=0)botReload(b);
  }
 
+
+ updateRitualGuardians(delta);
 
  for(let i=bullets.length-1;i>=0;i--){
   const b=bullets[i];
